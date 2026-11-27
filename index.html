@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Stock Tracker" />
+  <title>Daily Inventory & Shift Tracker</title>
+  <script>
+    const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0f172a"/><path d="M144 176h224v40H144zm0 80h224v40H144zm0 80h140v40H144z" fill="#38bdf8"/><circle cx="356" cy="356" r="44" fill="#22c55e"/></svg>`;
+    const iconUrl = 'data:image/svg+xml;base64,' + btoa(svgIcon);
+    const linkIcon = document.createElement('link');
+    linkIcon.rel = 'apple-touch-icon';
+    linkIcon.href = iconUrl;
+    document.head.appendChild(linkIcon);
+
+    const manifest = {
+      name: "Daily Inventory & Shift Tracker",
+      short_name: "Stock Tracker",
+      start_url: ".",
+      display: "standalone",
+      background_color: "#f8fafc",
+      theme_color: "#0f172a",
+      icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml" }]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+    const manifestLink = document.createElement('link');
+    manifestLink.rel = 'manifest';
+    manifestLink.href = URL.createObjectURL(manifestBlob);
+    document.head.appendChild(manifestLink);
+  </script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 90px; }
+    header { background: #0f172a; color: #fff; padding: 16px; position: sticky; top: 0; z-index: 10; }
+    header h1 { margin: 0 0 4px; font-size: 18px; }
+    header p { margin: 0; font-size: 12px; color: #94a3b8; }
+    .container { max-width: 720px; margin: 0 auto; padding: 12px; }
+    .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: block; font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 4px; text-transform: uppercase; }
+    input, select, textarea { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    .item-card { border-left: 4px solid #0284c7; }
+    .item-card.low { border-left-color: #ef4444; background: #fef2f2; }
+    .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .item-title { font-weight: 700; font-size: 15px; }
+    .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 700; background: #e0f2fe; color: #0369a1; }
+    .badge.low { background: #fee2e2; color: #b91c1c; }
+    .num-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .num-grid input { text-align: center; padding: 8px 4px; font-weight: 600; }
+    .end-input { border: 2px solid #0284c7 !important; background: #f0f9ff; }
+    .used-box { background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 8px; padding: 8px 4px; text-align: center; font-weight: 700; font-size: 14px; color: #0f172a; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    button { border: none; border-radius: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer; flex: 1; }
+    .btn-primary { background: #0284c7; color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-outline { background: #e2e8f0; color: #1e293b; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); padding: 16px; z-index: 50; align-items: center; justify-content: center; }
+    .modal.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+
+    #printReportArea { display: none; }
+
+    @media print {
+      body { background: #fff !important; color: #000 !important; padding: 0 !important; margin: 0 !important; }
+      header, .container, .modal { display: none !important; }
+      #printReportArea {
+        display: block !important;
+        padding: 16px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      #printReportArea h1 { margin: 0 0 6px; font-size: 19px; }
+      #printReportArea .meta { font-size: 12px; color: #334155; margin-bottom: 14px; }
+      #printReportArea table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      #printReportArea th { background: #0f172a; color: #fff; padding: 7px; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #printReportArea th.num { text-align: center; }
+      #printReportArea td { padding: 7px; border-bottom: 1px solid #cbd5e1; }
+      #printReportArea td.num { text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Daily Inventory & Shift Tracker</h1>
+    <p>Ending-Count Entry • Auto-Used & In-App PDF Ready</p>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <div class="grid-2">
+        <div><label>Date</label><input type="date" id="date" onchange="saveState()" /></div>
+        <div><label>Branch</label><input type="text" id="branch" placeholder="e.g. SBF / RUHJax" onchange="saveState()" /></div>
+        <div>
+          <label>Shift</label>
+          <select id="shift" onchange="saveState()">
+            <option value="Morning">Morning</option>
+            <option value="Mid">Mid</option>
+            <option value="Closing">Closing</option>
+          </select>
+        </div>
+        <div><label>Staff Name</label><input type="text" id="staff" placeholder="Your name" onchange="saveState()" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>Search Item</label>
+      <input type="text" id="searchBox" placeholder="Mag-type ng item name..." oninput="render()" style="margin-bottom:10px;" />
+      <label>Add New Item</label>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="newItemName" placeholder="Product name (e.g. Pecan Tart)" />
+        <input type="number" id="newItemPar" placeholder="Min" style="width:75px;" value="5" />
+        <button class="btn-primary" style="flex:0 0 auto;" onclick="addItem()">+ Add</button>
+      </div>
+    </div>
+
+    <div id="itemsList"></div>
+
+    <div class="card">
+      <label>Google Sheets Web App URL (Optional)</label>
+      <input type="url" id="sheetUrl" placeholder="https://script.google.com/macros/s/.../exec" onchange="saveState()" />
+      <div class="btn-row">
+        <button class="btn-success" onclick="syncToSheets()">Sync to Sheets</button>
+        <button class="btn-dark" onclick="generateReport()">Shift Report</button>
+        <button class="btn-outline" onclick="rolloverShift()">Next Shift Rollover</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="reportModal">
+    <div class="modal-box">
+      <h3 style="margin-top:0;">Shift Closure Report</h3>
+      <textarea id="reportText" rows="12" readonly></textarea>
+      <div class="btn-row">
+        <button class="btn-success" onclick="downloadReportPdf()">Save / Print PDF</button>
+        <button class="btn-primary" onclick="copyReport()">Copy Text</button>
+        <button class="btn-outline" onclick="closeReportModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="printReportArea"></div>
+
+  <script>
+    const defaultItems = [
+      { name: "Pecan Tart", par: 5, beg: 10, del: 0, waste: 0, end: 10 },
+      { name: "Chocolate Tart", par: 5, beg: 10, del: 0, waste: 0, end: 10 },
+      { name: "Brownie", par: 6, beg: 12, del: 0, waste: 0, end: 12 },
+      { name: "Three Date", par: 5, beg: 10, del: 0, waste: 0, end: 10 },
+      { name: "Carrot Cake", par: 5, beg: 10, del: 0, waste: 0, end: 10 },
+      { name: "Lemon Cake", par: 5, beg: 10, del: 0, waste: 0, end: 10 },
+      { name: "Chocolate & Vanilla Cake", par: 5, beg: 10, del: 0, waste: 0, end: 10 },
+      { name: "Milk Chocolate", par: 5, beg: 10, del: 0, waste: 0, end: 10 },
+      { name: "Dark Chocolate with Coco Nibs", par: 5, beg: 10, del: 0, waste: 0, end: 10 },
+      { name: "Milk Chocolate with Crunchy Crepe", par: 5, beg: 10, del: 0, waste: 0, end: 10 },
+      { name: "Milk Chocolate with Almond & Salted Caramel", par: 5, beg: 10, del: 0, waste: 0, end: 10 },
+      { name: "Vitamin Well Hydrate", par: 6, beg: 12, del: 0, waste: 0, end: 12 },
+      { name: "Vitamin Well Reload", par: 6, beg: 12, del: 0, waste: 0, end: 12 },
+      { name: "Vitamin Well Upgrade", par: 6, beg: 12, del: 0, waste: 0, end: 12 },
+      { name: "Its Water", par: 12, beg: 24, del: 0, waste: 0, end: 24 },
+      { name: "Cold Brew", par: 8, beg: 15, del: 0, waste: 0, end: 15 },
+      { name: "Sparkling Water", par: 10, beg: 20, del: 0, waste: 0, end: 20 },
+      { name: "Full Fat", par: 6, beg: 12, del: 0, waste: 0, end: 12 },
+      { name: "Low Fat", par: 6, beg: 12, del: 0, waste: 0, end: 12 },
+      { name: "Lactose Free", par: 4, beg: 8, del: 0, waste: 0, end: 8 },
+      { name: "Oat Milk", par: 6, beg: 12, del: 0, waste: 0, end: 12 },
+      { name: "Gaid Blend", par: 4, beg: 8, del: 0, waste: 0, end: 8 },
+      { name: "Pazil Blend", par: 4, beg: 8, del: 0, waste: 0, end: 8 },
+      { name: "Ethiopia Anasora", par: 3, beg: 6, del: 0, waste: 0, end: 6 },
+      { name: "Ethiopia Messele", par: 3, beg: 6, del: 0, waste: 0, end: 6 },
+      { name: "Colombia Descanso", par: 3, beg: 6, del: 0, waste: 0, end: 6 },
+      { name: "Colombia Las Palmas", par: 3, beg: 6, del: 0, waste: 0, end: 6 },
+      { name: "Colombia Lavado", par: 3, beg: 6, del: 0, waste: 0, end: 6 },
+      { name: "Costa Rica Parritilla", par: 3, beg: 6, del: 0, waste: 0, end: 6 },
+      { name: "Rwanda Gisanga", par: 3, beg: 6, del: 0, waste: 0, end: 6 },
+      { name: "Rwanda Nyora", par: 3, beg: 6, del: 0, waste: 0, end: 6 },
+      { name: "Kenya Gititu", par: 3, beg: 6, del: 0, waste: 0, end: 6 },
+      { name: "Panama Blue", par: 2, beg: 4, del: 0, waste: 0, end: 4 },
+      { name: "Saudi Kathi", par: 3, beg: 6, del: 0, waste: 0, end: 6 },
+      { name: "Yemen Seila", par: 2, beg: 4, del: 0, waste: 0, end: 4 }
+    ];
+
+    function getTodayStr() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    let state = null;
+    try {
+      state = JSON.parse(localStorage.getItem("inv_pwa_state_v4"));
+    } catch (e) {}
+
+    if (!state || !Array.isArray(state.items)) {
+      state = {
+        date: getTodayStr(),
+        branch: "",
+        shift: "Morning",
+        staff: "",
+        sheetUrl: "",
+        items: defaultItems
+      };
+    }
+
+    document.getElementById("date").value = state.date || getTodayStr();
+    document.getElementById("branch").value = state.branch || "";
+    document.getElementById("shift").value = state.shift || "Morning";
+    document.getElementById("staff").value = state.staff || "";
+    document.getElementById("sheetUrl").value = state.sheetUrl || "";
+
+    function saveState() {
+      state.date = document.getElementById("date").value;
+      state.branch = document.getElementById("branch").value;
+      state.shift = document.getElementById("shift").value;
+      state.staff = document.getElementById("staff").value;
+      state.sheetUrl = document.getElementById("sheetUrl").value.trim();
+      try {
+        localStorage.setItem("inv_pwa_state_v4", JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function calcUsed(item) {
+      const beg = Number(item.beg) || 0;
+      const del = Number(item.del) || 0;
+      const waste = Number(item.waste) || 0;
+      const end = Number(item.end) || 0;
+      return beg + del - waste - end;
+    }
+
+    function render() {
+      const list = document.getElementById("itemsList");
+      const query = (document.getElementById("searchBox").value || "").toLowerCase().trim();
+      list.innerHTML = "";
+      state.items.forEach((item, idx) => {
+        if (query && !item.name.toLowerCase().includes(query)) return;
+        const end = Number(item.end) || 0;
+        const used = calcUsed(item);
+        const isLow = end <= item.par;
+        const div = document.createElement("div");
+        div.className = "card item-card" + (isLow ? " low" : "");
+        div.innerHTML = `
+          <div class="item-header">
+            <span class="item-title">${item.name}</span>
+            <div>
+              <span class="badge ${isLow ? 'low' : ''}">End: ${end} ${isLow ? '(LOW)' : ''}</span>
+              <button onclick="removeItem(${idx})" style="background:none;color:#94a3b8;padding:2px 6px;">✕</button>
+            </div>
+          </div>
+          <div class="num-grid">
+            <div><label>Beg</label><input type="number" value="${item.beg}" onchange="updateVal(${idx},'beg',this.value)"></div>
+            <div><label>+ In</label><input type="number" value="${item.del}" onchange="updateVal(${idx},'del',this.value)"></div>
+            <div><label>- Waste</label><input type="number" value="${item.waste}" onchange="updateVal(${idx},'waste',this.value)"></div>
+            <div><label style="color:#0284c7;">Ending</label><input class="end-input" type="number" value="${item.end}" onchange="updateVal(${idx},'end',this.value)"></div>
+            <div><label>Used</label><div class="used-box">${used}</div></div>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+      saveState();
+    }
+
+    function updateVal(idx, field, val) {
+      state.items[idx][field] = Number(val) || 0;
+      render();
+    }
+
+    function addItem() {
+      const name = document.getElementById("newItemName").value.trim();
+      const par = Number(document.getElementById("newItemPar").value) || 5;
+      if (!name) return;
+      state.items.push({ name, par, beg: 0, del: 0, waste: 0, end: 0 });
+      document.getElementById("newItemName").value = "";
+      render();
+    }
+
+    function removeItem(idx) {
+      if (confirm("Remove " + state.items[idx].name + "?")) {
+        state.items.splice(idx, 1);
+        render();
+      }
+    }
+
+    function rolloverShift() {
+      if (!confirm("Gawing Beginning Stock para sa susunod na shift ang kasalukuyang Ending Stock?")) return;
+      state.items = state.items.map(i => {
+        const currentEnd = Number(i.end) || 0;
+        return { ...i, beg: currentEnd, del: 0, waste: 0, end: currentEnd };
+      });
+      render();
+      alert("Tapos na ang Next Shift Rollover!");
+    }
+
+    function generateReport() {
+      saveState();
+      let lines = [
+        "INVENTORY SHIFT REPORT",
+        "Date: " + state.date + " | Branch: " + (state.branch || "-"),
+        "Shift: " + state.shift + " | Staff: " + (state.staff || "-"),
+        "--------------------------"
+      ];
+      state.items.forEach(i => {
+        const used = calcUsed(i);
+        const end = Number(i.end) || 0;
+        lines.push(i.name + ": Beg " + i.beg + " | +" + i.del + " | Waste " + i.waste + " | End " + end + " => USED: " + used + (end <= i.par ? " [LOW]" : ""));
+      });
+      document.getElementById("reportText").value = lines.join("\n");
+      document.getElementById("reportModal").classList.add("open");
+    }
+
+    function closeReportModal() {
+      document.getElementById("reportModal").classList.remove("open");
+    }
+
+    function copyReport() {
+      const ta = document.getElementById("reportText");
+      ta.select();
+      document.execCommand("copy");
+      alert("Copied to clipboard!");
+    }
+
+    function buildPrintReportHtml() {
+      const rowsHtml = state.items.map(i => {
+        const used = calcUsed(i);
+        const end = Number(i.end) || 0;
+        const isLow = end <= i.par;
+        return `
+          <tr>
+            <td>${i.name}</td>
+            <td class="num">${i.beg}</td>
+            <td class="num">+${i.del}</td>
+            <td class="num">${i.waste}</td>
+            <td class="num" style="font-weight:700;color:${isLow ? '#b91c1c' : '#0f172a'};">${end}${isLow ? ' (LOW)' : ''}</td>
+            <td class="num" style="font-weight:700;">${used}</td>
+          </tr>
+        `;
+      }).join("");
+
+      return `
+        <h1>Inventory Shift Closure Report</h1>
+        <div class="meta">
+          <strong>Date:</strong> ${state.date || '-'} &nbsp;|&nbsp;
+          <strong>Branch:</strong> ${state.branch || '-'} &nbsp;|&nbsp;
+          <strong>Shift:</strong> ${state.shift || '-'} &nbsp;|&nbsp;
+          <strong>Staff:</strong> ${state.staff || '-'}
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th class="num">Beg</th>
+              <th class="num">+ In</th>
+              <th class="num">Waste</th>
+              <th class="num">Ending</th>
+              <th class="num">Used</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+
+    function downloadReportPdf() {
+      saveState();
+      const printArea = document.getElementById("printReportArea");
+      printArea.innerHTML = buildPrintReportHtml();
+      const prevTitle = document.title;
+      document.title = `Shift Report - ${state.branch || 'Branch'} - ${state.date || ''}`.trim();
+      closeReportModal();
+      setTimeout(() => {
+        window.print();
+        document.title = prevTitle;
+      }, 150);
+    }
+
+    async function syncToSheets() {
+      saveState();
+      if (!state.sheetUrl) return alert("Ilagay muna ang Google Apps Script Web App URL.");
+      const payload = {
+        date: state.date,
+        branch: state.branch,
+        shift: state.shift,
+        staff: state.staff,
+        items: state.items.map(i => ({
+          name: i.name,
+          beginning: Number(i.beg) || 0,
+          deliveryIn: Number(i.del) || 0,
+          used: calcUsed(i),
+          waste: Number(i.waste) || 0,
+          remaining: Number(i.end) || 0
+        }))
+      };
+      try {
+        await fetch(state.sheetUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        alert("Naipadala na sa Google Sheets! I-check ang InventoryLog tab.");
+      } catch (e) {
+        alert("Sync error: " + e.message);
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
